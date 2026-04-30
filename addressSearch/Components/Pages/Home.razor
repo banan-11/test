@@ -1,0 +1,165 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Components.Forms
+@using iText.Kernel.Pdf
+@using iText.Kernel.Pdf.Canvas.Parser
+@using System.Text
+@using System.Text.RegularExpressions
+@using Dadata
+@using Dadata.Model
+
+<div class="page-wrapper">
+    <div class="main-card">
+        <div class="header">
+            <h1>Универсальная сверка</h1>
+            <p>Извлечение и сравнение адресов из двух источников</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="input-group">
+                <label>Источник 1 (PDF файл)</label>
+                <InputFile OnChange="@(e => pdfFile = e.File)" class="file-input" />
+            </div>
+            <div class="input-group">
+                <label>Источник 2 (CSV база)</label>
+                <InputFile OnChange="@(e => csvFile = e.File)" class="file-input" />
+            </div>
+        </div>
+
+        <button class="action-btn" @onclick="Process" disabled="@isProcessing">
+            @(isProcessing ? "Обработка..." : "Выполнить сверку")
+        </button>
+
+        @if (results.Any())
+        {
+            <div class="results-area">
+                <p><b>Найденные совпадения:</b></p>
+                @foreach (var addr in results)
+                {
+                    <div class="result-item">@addr</div>
+                }
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(status))
+        {
+            <div class="status-msg">
+                @((MarkupString)status)
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .page-wrapper {
+        display: flex; justify-content: center; align-items: center;
+        min-height: 90vh; background: #1e3a8a; padding: 20px;
+    }
+    .main-card {
+        background: white; padding: 30px; border-radius: 20px;
+        width: 100%; max-width: 550px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .header h1 { color: #1e293b; text-align: center; margin: 0; font-size: 28px; }
+    .header p { color: #64748b; text-align: center; font-size: 14px; margin-bottom: 25px; }
+    
+    .upload-section { display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px; }
+    .input-group label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 5px; color: #475569; }
+    .file-input { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+    
+    .action-btn {
+        width: 100%; padding: 16px; background: #2563eb; color: white;
+        border: none; border-radius: 12px; font-weight: bold; cursor: pointer;
+    }
+    .action-btn:disabled { background: #94a3b8; }
+
+    .results-area { margin-top: 20px; }
+    .result-item {
+        background: #f8fafc; padding: 12px; border-radius: 10px;
+        margin-top: 8px; border: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;
+        border-left: 4px solid #2563eb; /* Тонкая синяя полоска для стиля */
+    }
+
+    .status-msg {
+        margin-top: 25px; padding: 15px 0; 
+        font-size: 14px; border-top: 1px solid #eee; color: #475569;
+        text-align: center;
+    }
+</style>
+
+@code {
+    private string token = "f3fba65799d89633062fbce19645642c3395a903";
+    private string secret = "d03dcc369d3daf0f403b71cd6483c3fecfe05bc1";
+    
+    private IBrowserFile? pdfFile, csvFile;
+    private bool isProcessing = false;
+    private string status = "";
+    private List<string> results = new();
+    private int totalRows = 0;
+
+    private async Task Process()
+    {
+        if (pdfFile == null || csvFile == null) { status = "Ошибка: Выберите файлы"; return; }
+        
+        isProcessing = true; 
+        results.Clear(); 
+        totalRows = 0;
+        status = "Обработка данных...";
+
+        try
+        {
+            // Извлекаем текст из пдф
+            var pdfText = await ExtractPdf(pdfFile);
+            var api = new CleanClientAsync(token, secret);
+
+            using var reader = new StreamReader(csvFile.OpenReadStream());
+            while (await reader.ReadLineAsync() is string line)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                totalRows++;
+                
+                // чистая строка только для Dadata
+                string searchInput = Regex.Replace(line, "(Адрес регистрации:|адрес проживания:)", "", RegexOptions.IgnoreCase).Trim();
+                
+                //разбор адреса 
+                var clean = await api.Clean<Address>(searchInput);
+                bool isFound = false;
+
+                
+                if (!string.IsNullOrEmpty(clean.house) && pdfText.Contains(clean.house))
+                {
+                    bool streetOk = !string.IsNullOrEmpty(clean.street) && pdfText.Contains(clean.street, StringComparison.OrdinalIgnoreCase);
+                    bool cityOk = !string.IsNullOrEmpty(clean.city) && pdfText.Contains(clean.city, StringComparison.OrdinalIgnoreCase);
+                    
+                    if (streetOk || cityOk) isFound = true;
+                }
+
+                // Запасной поиск по названию
+                if (!isFound && !string.IsNullOrEmpty(clean.result))
+                {
+                    var mainWord = clean.result.Split(' ').Where(p => p.Length > 4).OrderByDescending(p => p.Length).FirstOrDefault();
+                    if (mainWord != null && pdfText.Contains(mainWord, StringComparison.OrdinalIgnoreCase) && pdfText.Contains(clean.house ?? "---"))
+                        isFound = true;
+                }
+
+                // 4. Если нашли, добавляет в список оригинальную строку line
+                if (isFound) results.Add(line);
+            }
+            
+            status = $"Сверка завершена. Найдено совпадений: <b>{results.Count}</b> из {totalRows}";
+        }
+        catch (Exception ex) { status = "Ошибка: " + ex.Message; }
+        finally { isProcessing = false; }
+    }
+
+    private async Task<string> ExtractPdf(IBrowserFile file)
+    {
+        using var stream = file.OpenReadStream(15 * 1024 * 1024);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        using var reader = new PdfReader(new MemoryStream(ms.ToArray()));
+        using var pdfDoc = new PdfDocument(reader);
+        var sb = new StringBuilder();
+        for (int i = 1; i <= pdfDoc.GetNumberOfPages(); i++)
+            sb.Append(PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(i)));
+        return sb.ToString();
+    }
+}

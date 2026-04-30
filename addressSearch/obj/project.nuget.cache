@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "dgSpecHash": "3oLfdhJeRQY=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\vld66\\OneDrive\\Desktop\\addressSearch\\addressSearch\\addressSearch.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\vld66\\.nuget\\packages\\csvhelper\\33.1.0\\csvhelper.33.1.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\dadata\\25.7.0\\dadata.25.7.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\itext\\9.6.0\\itext.9.6.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\itext.commons\\9.6.0\\itext.commons.9.6.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\itext7\\9.6.0\\itext7.9.6.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.7\\microsoft.aspnetcore.app.internal.assets.10.0.7.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\microsoft.dotnet.platformabstractions\\1.1.0\\microsoft.dotnet.platformabstractions.1.1.0.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\microsoft.extensions.dependencymodel\\10.0.2\\microsoft.extensions.dependencymodel.10.0.2.nupkg.sha512",
+    "C:\\Users\\vld66\\.nuget\\packages\\newtonsoft.json\\13.0.4\\newtonsoft.json.13.0.4.nupkg.sha512"
+  ],
+  "logs": []
+}
